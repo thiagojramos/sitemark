@@ -303,7 +303,13 @@ pub fn service_leads(host: &str) -> Vec<Lead> {
 /// Builds a candidate from bytes (CPU-heavy: call from a blocking thread).
 pub fn make_candidate(bytes: &[u8], content_type: &str, lead: &Lead) -> anyhow::Result<Candidate> {
     let decoded = imaging::decode(bytes, content_type, &lead.url)?;
-    let s = score(decoded.format, decoded.width, decoded.height, lead.origin, &lead.rel, lead.sizes_hint, lead.maskable);
+    let mut s = score(decoded.format, decoded.width, decoded.height, lead.origin, &lead.rel, lead.sizes_hint, lead.maskable);
+    // RealFaviconGenerator and similar tools wrap a JPEG in SVG. That render is a flat bitmap,
+    // often with a baked background, so a transparent PNG of the same logo should win.
+    if decoded.format == Format::Svg && imaging::svg_is_opaque_bitmap(bytes, &decoded.master) {
+        let side = decoded.master.width().min(decoded.master.height());
+        s = score(Format::Jpeg, side, side, lead.origin, &lead.rel, lead.sizes_hint, lead.maskable);
+    }
     if s < 0.0 {
         bail!("pequena demais ({}×{})", decoded.width, decoded.height);
     }

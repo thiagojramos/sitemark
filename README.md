@@ -1,8 +1,8 @@
-# Favicon Grabber
+# SiteMark
 
 App para Windows que baixa o favicon de um site e salva em `.ico` com quadros de 16 a 256 px.
 
-O executável é portátil (`FaviconGrabber.exe`) e usa o WebView2, que já vem no Windows 11.
+O executável é portátil (`SiteMark.exe`) e usa o WebView2, que já vem no Windows 11. As configurações e o histórico ficam em `%APPDATA%\SiteMark`.
 
 ## O que faz
 
@@ -32,7 +32,7 @@ npm install
 build.bat
 ```
 
-O `build.bat` roda os testes do motor, gera a interface, compila o executável e copia `FaviconGrabber.exe` para `D:\Downloads\TMP\Favicons\`.
+O `build.bat` roda os testes do motor, gera a interface e compila `SiteMark.exe`.
 
 Para só testar o motor:
 

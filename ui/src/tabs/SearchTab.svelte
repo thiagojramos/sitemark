@@ -14,6 +14,7 @@
   let statusKind = $state<"info" | "success" | "error" | "warn">("info");
   let progress = $state(0);
   let suggestions = $state<SiteSuggestion[]>([]);
+  let sugPreview = $state<Record<string, string | null>>({});
   let candidates = $state<CandidateInfo[]>([]);
   let selected = $state<number | null>(null);
   let attempts = $state<Attempt[]>([]);
@@ -132,10 +133,18 @@
         const found = await api.searchSites(job, text);
         if (my !== gen) return;
         suggestions = found;
+        sugPreview = {};
         busy = false;
         phase = "idle";
         if (!found.length) setStatus(`Nenhum site encontrado para “${text}”. Tente o domínio completo.`, "error");
-        else setStatus(`${found.length} sugestão(ões). Escolha o site.`);
+        else setStatus(`${found.length} sugestão(ões). Confira a prévia e escolha o site para baixar.`);
+        for (const s of found) {
+          api.sitePreview(s.domain).then((thumb) => {
+            if (suggestions.some((x) => x.domain === s.domain)) sugPreview = { ...sugPreview, [s.domain]: thumb };
+          }).catch(() => {
+            sugPreview = { ...sugPreview, [s.domain]: null };
+          });
+        }
       } catch (e) {
         if (my !== gen) return;
         busy = false;
@@ -288,9 +297,16 @@
 
 {#if suggestions.length}
   <section class="card sug" style="margin-bottom:0.8rem">
-    <div class="row"><strong class="grow">Escolha o site</strong><button class="ghost" onclick={() => (suggestions = [])}>Fechar</button></div>
+    <div class="row"><strong class="grow">Prévia dos sites — clique para baixar</strong><button class="ghost" onclick={() => (suggestions = [])}>Fechar</button></div>
     {#each suggestions as s}
-      <button onclick={() => choose(s)}>{s.title}<span class="muted"> — {s.domain}</span></button>
+      <button onclick={() => choose(s)}>
+        {#if sugPreview[s.domain]}
+          <img src={sugPreview[s.domain]} alt="" />
+        {:else}
+          <span class="ph" aria-hidden="true"></span>
+        {/if}
+        <span>{s.title}<span class="muted"> — {s.domain}</span></span>
+      </button>
     {/each}
   </section>
 {/if}

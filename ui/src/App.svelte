@@ -84,7 +84,7 @@
       <div class="brand">
         <img src="/icon.png" alt="" />
         <div>
-          <strong>Favicon Grabber</strong>
+          <strong>SiteMark</strong>
           <span>v2 · Rust</span>
         </div>
       </div>

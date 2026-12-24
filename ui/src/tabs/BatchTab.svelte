@@ -9,6 +9,7 @@
   let rows = $state<Row[]>([]);
   let running = $state(false);
   let job = "";
+  let sugPreview = $state<Record<string, string | null>>({});
 
   const STATUS: Record<BatchStatus | "queued", string> = {
     queued: "Na fila",
@@ -39,6 +40,16 @@
     try {
       await api.batchStart(job, batch, (ev) => {
         rows = rows.map((r) => (r.index === ev.index ? { ...r, ...ev } : r));
+        if (ev.status === "needsChoice") {
+          for (const s of ev.suggestions) {
+            if (s.domain in sugPreview) continue;
+            api.sitePreview(s.domain).then((thumb) => {
+              sugPreview = { ...sugPreview, [s.domain]: thumb };
+            }).catch(() => {
+              sugPreview = { ...sugPreview, [s.domain]: null };
+            });
+          }
+        }
         if (ev.status === "saved") app.historyVersion++;
       });
     } catch (e) {
@@ -102,7 +113,10 @@
               {#if row.status === "needsChoice"}
                 <div class="sug" style="margin-top:0.35rem">
                   {#each row.suggestions as s}
-                    <button onclick={() => choose(row, s)}>{s.title} — {s.domain}</button>
+                    <button onclick={() => choose(row, s)}>
+                      {#if sugPreview[s.domain]}<img src={sugPreview[s.domain]} alt="" width="28" height="28" />{/if}
+                      {s.title} — {s.domain}
+                    </button>
                   {/each}
                 </div>
               {/if}

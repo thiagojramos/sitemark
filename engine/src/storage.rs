@@ -65,7 +65,17 @@ fn default_output_dir() -> PathBuf {
 }
 
 pub fn app_dir() -> PathBuf {
-    let dir = dirs::config_dir().unwrap_or_else(std::env::temp_dir).join("FaviconGrabber");
+    let base = dirs::config_dir().unwrap_or_else(std::env::temp_dir);
+    let dir = base.join("SiteMark");
+    if !dir.exists() {
+        for legacy in ["IconeDoSite", "FaviconGrabber"] {
+            let old = base.join(legacy);
+            if old.is_dir() {
+                let _ = fs::rename(&old, &dir);
+                break;
+            }
+        }
+    }
     let _ = fs::create_dir_all(&dir);
     dir
 }

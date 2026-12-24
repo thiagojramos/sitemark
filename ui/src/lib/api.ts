@@ -132,6 +132,7 @@ export const api = {
   isUrl: (input: string) => invoke<boolean>("is_url", { input }),
   existingFile: (stem: string) => invoke<string | null>("existing_file", { stem }),
   searchSites: (jobId: string, query: string) => invoke<SiteSuggestion[]>("search_sites", { jobId, query }),
+  sitePreview: (host: string) => invoke<string | null>("site_preview", { host }),
   fetchIcons(jobId: string, url: string, onEvent: (e: FetchEvent) => void) {
     const channel = new Channel<FetchEvent>();
     channel.onmessage = onEvent;

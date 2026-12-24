@@ -95,12 +95,22 @@ async fn run_one(net: Arc<Net>, item: BatchItem, cfg: &BatchConfig, cancel: &Can
             if cancel.is_cancelled() {
                 return BatchEvent::new(index, BatchStatus::Cancelled, "Cancelado");
             }
-            match found.iter().find(|s| s.exact) {
-                Some(s) => s.url.clone(),
-                None if found.is_empty() => return BatchEvent::new(index, BatchStatus::Failed, "Nenhum site encontrado para este nome"),
-                None => {
+            let strong: Vec<_> = found.iter().filter(|s| s.exact && search::brand_title(&s.title, &input)).cloned().collect();
+            let exact: Vec<_> = found.iter().filter(|s| s.exact).cloned().collect();
+            match strong.as_slice() {
+                [only] => only.url.clone(),
+                [] => match exact.as_slice() {
+                    [only] => only.url.clone(),
+                    [] if found.is_empty() => return BatchEvent::new(index, BatchStatus::Failed, "Nenhum site encontrado para este nome"),
+                    _ => {
+                        let mut ev = BatchEvent::new(index, BatchStatus::NeedsChoice, "Vários sites possíveis: escolha um");
+                        ev.suggestions = found;
+                        return ev;
+                    }
+                },
+                _ => {
                     let mut ev = BatchEvent::new(index, BatchStatus::NeedsChoice, "Vários sites possíveis: escolha um");
-                    ev.suggestions = found;
+                    ev.suggestions = strong;
                     return ev;
                 }
             }

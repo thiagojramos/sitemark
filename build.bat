@@ -21,10 +21,14 @@ if exist "D:\Downloads\TMP\Favicons\FaviconGrabber.exe" if not exist "D:\Downloa
   move /Y "D:\Downloads\TMP\Favicons\FaviconGrabber.exe" "D:\Downloads\TMP\Favicons\FaviconGrabber_py.exe.bak"
 )
 if defined CARGO_TARGET_DIR (
-  set "BUILT=%CARGO_TARGET_DIR%\release\favicon-grabber.exe"
+  set "BUILT=%CARGO_TARGET_DIR%\release\sitemark.exe"
 ) else (
-  set "BUILT=target\release\favicon-grabber.exe"
+  set "BUILT=target\release\sitemark.exe"
 )
-copy /Y "%BUILT%" "D:\Downloads\TMP\Favicons\FaviconGrabber.exe"
-echo Pronto: D:\Downloads\TMP\Favicons\FaviconGrabber.exe
+copy /Y "%BUILT%" "D:\Downloads\TMP\Favicons\SiteMark.exe"
+if exist "D:\Downloads\TMP\Favicons\IconeDoSite.exe" del /Q "D:\Downloads\TMP\Favicons\IconeDoSite.exe"
+if exist "D:\Downloads\TMP\Favicons\FaviconGrabber.exe" if exist "D:\Downloads\TMP\Favicons\FaviconGrabber_py.exe.bak" (
+  del /Q "D:\Downloads\TMP\Favicons\FaviconGrabber.exe"
+)
+echo Pronto: D:\Downloads\TMP\Favicons\SiteMark.exe
 endlocal

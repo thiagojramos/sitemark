@@ -13,7 +13,7 @@
 </script>
 
 <h1 class="page-title">Configurações</h1>
-<p class="page-sub">As mudanças são salvas automaticamente em %APPDATA%\FaviconGrabber.</p>
+<p class="page-sub">As mudanças são salvas automaticamente em %APPDATA%\SiteMark.</p>
 
 {#if s}
   <section class="card settings-grid">

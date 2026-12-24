@@ -1,11 +1,11 @@
 [package]
-name = "favicon-grabber"
+name = "sitemark"
 version.workspace = true
 edition.workspace = true
-description = "Favicon Grabber"
+description = "SiteMark"
 
 [lib]
-name = "favicon_grabber_lib"
+name = "sitemark_lib"
 crate-type = ["rlib"]
 
 [build-dependencies]

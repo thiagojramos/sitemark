@@ -263,7 +263,18 @@ textarea { min-height: 8rem; resize: vertical; }
   border-radius: 10px;
   padding: 0.55rem 0.7rem;
   cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
 }
+.sug img, .sug .ph {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 6px;
+  flex: none;
+  background: var(--surface);
+}
+.sug .ph { display: inline-block; }
 .sug button:hover { border-color: var(--accent); }
 
 table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }

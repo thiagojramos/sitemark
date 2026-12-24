@@ -180,6 +180,16 @@ fn ensure_visible(img: &RgbaImage) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// True when the SVG is only a wrapper around a bitmap and the render has no useful transparency.
+pub fn svg_is_opaque_bitmap(bytes: &[u8], master: &RgbaImage) -> bool {
+    let low = String::from_utf8_lossy(bytes).to_ascii_lowercase();
+    if !low.contains("<image") {
+        return false;
+    }
+    let transparent = master.pixels().filter(|p| p[3] < 16).count();
+    transparent * 50 < master.pixels().len()
+}
+
 fn parse_svg(bytes: &[u8]) -> anyhow::Result<usvg::Tree> {
     let opts = usvg::Options::default();
     let resolvers = usvg::Resolvers { font: &*FONTS, ..usvg::Resolvers::default() };
@@ -306,16 +316,31 @@ pub fn render_frame(d: &Decoded, size: u32, adj: &Adjust) -> RgbaImage {
     canvas
 }
 
-/// Multi-resolution ICO (16–256 px), every frame PNG-compressed; the 256 px PNG frame is what 1Password requires.
+/// Multi-resolution ICO (16–256 px). Every frame is an RGBA PNG.
+/// The `ico` crate drops the alpha channel when the image is fully opaque, and Windows then
+/// reports the `.ico` as corrupted ("out of memory" in GDI+). Keeping color type 6 avoids that.
+/// The 256 px PNG frame is what 1Password requires.
 pub fn build_ico(d: &Decoded, adj: &Adjust) -> anyhow::Result<Vec<u8>> {
-    let mut dir = ico::IconDir::new(ico::ResourceType::Icon);
-    for &s in ICO_SIZES.iter() {
-        let frame = render_frame(d, s, adj);
-        let img = ico::IconImage::from_rgba_data(s, s, frame.into_raw());
-        dir.add_entry(ico::IconDirEntry::encode_as_png(&img)?);
-    }
+    let frames: Vec<(u32, Vec<u8>)> = ICO_SIZES.iter().map(|&s| (s, png_bytes(&render_frame(d, s, adj)))).collect();
     let mut out = Vec::new();
-    dir.write(&mut out)?;
+    out.extend_from_slice(&[0, 0, 1, 0]);
+    out.extend_from_slice(&(frames.len() as u16).to_le_bytes());
+    let mut offset = 6 + 16 * frames.len() as u32;
+    for (size, png) in &frames {
+        let dim = if *size >= 256 { 0 } else { *size as u8 };
+        out.push(dim);
+        out.push(dim);
+        out.push(0);
+        out.push(0);
+        out.extend_from_slice(&1u16.to_le_bytes());
+        out.extend_from_slice(&32u16.to_le_bytes());
+        out.extend_from_slice(&(png.len() as u32).to_le_bytes());
+        out.extend_from_slice(&offset.to_le_bytes());
+        offset += png.len() as u32;
+    }
+    for (_, png) in &frames {
+        out.extend_from_slice(png);
+    }
     Ok(out)
 }
 
@@ -401,6 +426,19 @@ mod tests {
     }
 
     #[test]
+    fn wrapped_opaque_svg_is_detected() {
+        let svg = br#"<svg xmlns="http://www.w3.org/2000/svg"><image href="data:image/jpeg;base64,xx"/></svg>"#;
+        let opaque = solid(8, 8);
+        assert!(svg_is_opaque_bitmap(svg, &opaque));
+        let mut clear = solid(8, 8);
+        for p in clear.pixels_mut().take(16) {
+            p[3] = 0;
+        }
+        assert!(!svg_is_opaque_bitmap(svg, &clear));
+        assert!(!svg_is_opaque_bitmap(SVG, &opaque));
+    }
+
+    #[test]
     fn ico_keeps_native_frames() {
         let mut small = solid(16, 16);
         small.put_pixel(0, 0, Rgba([255, 0, 0, 255]));
@@ -421,6 +459,11 @@ mod tests {
         assert_eq!(sizes, ICO_SIZES.to_vec());
         assert!(dir.entries().iter().all(|e| e.is_png()));
         assert!(!is_modern_ico(&ico_of(&[solid(32, 32)])));
+        // Opaque icons must stay RGBA. RGB PNG frames make Windows reject the .ico.
+        for e in dir.entries() {
+            let png = e.data();
+            assert_eq!(png[25], 6, "PNG color type must be RGBA");
+        }
     }
 
     #[test]

@@ -144,6 +144,11 @@ struct FetchSummary {
 }
 
 #[tauri::command]
+async fn site_preview(state: State<'_, AppState>, host: String) -> CmdResult<Option<String>> {
+    Ok(search::quick_preview(state.net(), &host, CancellationToken::new()).await)
+}
+
+#[tauri::command]
 async fn fetch_icons(state: State<'_, AppState>, job_id: String, url: String, on_event: Channel<FetchEvent>) -> CmdResult<FetchSummary> {
     let token = state.start_job(&job_id);
     let s = state.settings();
@@ -387,6 +392,7 @@ pub fn run() {
             is_url,
             existing_file,
             search_sites,
+            site_preview,
             fetch_icons,
             preview,
             save_icon,
@@ -402,5 +408,5 @@ pub fn run() {
             open_dir,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running Favicon Grabber");
+        .expect("error while running SiteMark");
 }
