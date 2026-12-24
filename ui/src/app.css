@@ -222,12 +222,12 @@ textarea { min-height: 8rem; resize: vertical; }
   background-color: #fff;
 }
 .board.dark {
-  background-color: #0f172a;
+  background-color: #334155;
   background-image:
-    linear-gradient(45deg, #1e293b 25%, transparent 25%),
-    linear-gradient(-45deg, #1e293b 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #1e293b 75%),
-    linear-gradient(-45deg, transparent 75%, #1e293b 75%);
+    linear-gradient(45deg, #475569 25%, transparent 25%),
+    linear-gradient(-45deg, #475569 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #475569 75%),
+    linear-gradient(-45deg, transparent 75%, #475569 75%);
 }
 .board img { width: 6.2rem; height: 6.2rem; image-rendering: auto; }
 
@@ -235,7 +235,7 @@ textarea { min-height: 8rem; resize: vertical; }
 .size-cell { text-align: center; }
 .size-cell img { image-rendering: pixelated; display: block; margin: 0 auto 0.2rem; }
 .size-cell.light { background: #fff; padding: 0.35rem; border-radius: 8px; }
-.size-cell.dark { background: #0f172a; padding: 0.35rem; border-radius: 8px; color: #e2e8f0; }
+.size-cell.dark { background: #334155; padding: 0.35rem; border-radius: 8px; color: #e2e8f0; }
 
 .grid {
   display: grid;
@@ -251,7 +251,18 @@ textarea { min-height: 8rem; resize: vertical; }
   cursor: pointer;
   text-align: center;
 }
-.cand img { width: 3rem; height: 3rem; }
+.cand img {
+  width: 3rem;
+  height: 3rem;
+  background-color: #cbd5e1;
+  background-image:
+    linear-gradient(45deg, #94a3b8 25%, transparent 25%),
+    linear-gradient(-45deg, #94a3b8 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #94a3b8 75%),
+    linear-gradient(-45deg, transparent 75%, #94a3b8 75%);
+  background-size: 10px 10px;
+  background-position: 0 0, 0 5px, 5px -5px, -5px 0;
+}
 .cand[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .cand small { display: block; color: var(--muted); font-size: 0.72rem; margin-top: 0.2rem; }
 
@@ -272,7 +283,14 @@ textarea { min-height: 8rem; resize: vertical; }
   height: 2rem;
   border-radius: 6px;
   flex: none;
-  background: var(--surface);
+  background-color: #cbd5e1;
+  background-image:
+    linear-gradient(45deg, #94a3b8 25%, transparent 25%),
+    linear-gradient(-45deg, #94a3b8 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #94a3b8 75%),
+    linear-gradient(-45deg, transparent 75%, #94a3b8 75%);
+  background-size: 8px 8px;
+  background-position: 0 0, 0 4px, 4px -4px, -4px 0;
 }
 .sug .ph { display: inline-block; }
 .sug button:hover { border-color: var(--accent); }
@@ -301,7 +319,18 @@ td.bad { color: var(--bad); }
   border-radius: 12px;
   padding: 0.55rem;
 }
-.history img { width: 2.6rem; height: 2.6rem; }
+.history img {
+  width: 2.6rem;
+  height: 2.6rem;
+  background-color: #cbd5e1;
+  background-image:
+    linear-gradient(45deg, #94a3b8 25%, transparent 25%),
+    linear-gradient(-45deg, #94a3b8 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #94a3b8 75%),
+    linear-gradient(-45deg, transparent 75%, #94a3b8 75%);
+  background-size: 8px 8px;
+  background-position: 0 0, 0 4px, 4px -4px, -4px 0;
+}
 
 .toasts {
   position: fixed;

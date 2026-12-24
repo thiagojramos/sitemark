@@ -123,6 +123,8 @@
     lastPath = null;
     progress = 4;
     busy = true;
+    manualStem = false;
+    stem = await api.suggestedStem(text);
     const isUrl = await api.isUrl(text);
     typedName = isUrl ? "" : text;
     if (!isUrl) {
@@ -159,6 +161,8 @@
   async function choose(s: SiteSuggestion) {
     suggestions = [];
     query = s.url;
+    manualStem = false;
+    stem = typedName || s.siteName;
     await fetchUrl(s.url, ++gen);
   }
 

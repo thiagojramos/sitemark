@@ -214,6 +214,37 @@ pub fn render_svg(bytes: &[u8], max_side: u32) -> anyhow::Result<RgbaImage> {
     RgbaImage::from_raw(pw, ph, pixmap.take_demultiplied()).ok_or_else(|| anyhow!("falha ao renderizar SVG"))
 }
 
+fn opaque_bounds(img: &RgbaImage) -> Option<(u32, u32, u32, u32)> {
+    let (w, h) = img.dimensions();
+    let (mut x0, mut y0, mut x1, mut y1) = (w, h, 0u32, 0u32);
+    let mut any = false;
+    for (x, y, p) in img.enumerate_pixels() {
+        if p[3] > 10 {
+            any = true;
+            x0 = x0.min(x);
+            y0 = y0.min(y);
+            x1 = x1.max(x);
+            y1 = y1.max(y);
+        }
+    }
+    any.then_some((x0, y0, x1, y1))
+}
+
+/// The visible artwork sits in a corner instead of the middle of the canvas.
+/// Some sites export a 512 px icon with the logo stuck at the top-left and the rest empty.
+pub fn content_is_misplaced(img: &RgbaImage) -> bool {
+    let Some((x0, y0, x1, y1)) = opaque_bounds(img) else { return false };
+    let (w, h) = img.dimensions();
+    if w < 8 || h < 8 {
+        return false;
+    }
+    let cx = (x0 + x1) as f32 / 2.0;
+    let cy = (y0 + y1) as f32 / 2.0;
+    let dx = (cx - (w as f32 - 1.0) / 2.0).abs();
+    let dy = (cy - (h as f32 - 1.0) / 2.0).abs();
+    dx > w as f32 * 0.08 || dy > h as f32 * 0.08
+}
+
 /// Crops fully transparent margins.
 pub fn trim_transparent(img: &RgbaImage) -> RgbaImage {
     let (w, h) = img.dimensions();
@@ -283,15 +314,16 @@ pub fn render_frame(d: &Decoded, size: u32, adj: &Adjust) -> RgbaImage {
     let pad = (size as f32 * adj.padding.min(30) as f32 / 100.0).round() as u32;
     let inner = size.saturating_sub(pad * 2).max(1);
 
-    let icon = if let Some(svg) = d.svg.as_ref().filter(|_| !adj.trim) {
+    let recenter = adj.trim || content_is_misplaced(&d.master);
+    let icon = if let Some(svg) = d.svg.as_ref().filter(|_| !recenter) {
         render_svg(svg, inner).map(|r| fit_square(&r, inner)).unwrap_or_else(|_| fit_square(&d.master, inner))
     } else {
-        let native = (!adj.trim && inner == size)
+        let native = (!recenter && inner == size)
             .then(|| d.frames.iter().find(|f| f.width() == size && f.height() == size))
             .flatten();
         match native {
             Some(f) => f.clone(),
-            None if adj.trim => fit_square(&trim_transparent(&d.master), inner),
+            None if recenter => fit_square(&trim_transparent(&d.master), inner),
             None => fit_square(&d.master, inner),
         }
     };
@@ -473,6 +505,21 @@ mod tests {
         let big = fit_square(&img, 256);
         assert_eq!(big.get_pixel(15, 15), &Rgba([255, 255, 255, 255]));
         assert_eq!(big.get_pixel(16, 16), &Rgba([0, 0, 0, 255]));
+    }
+
+    #[test]
+    fn corner_logo_is_centered() {
+        let mut img = RgbaImage::new(64, 64);
+        imageops::overlay(&mut img, &solid(16, 16), 0, 0);
+        assert!(content_is_misplaced(&img));
+        let d = decode(&png_bytes(&img), "", "x.png").unwrap();
+        let frame = render_frame(&d, 32, &Adjust::default());
+        let opaque = frame.pixels().filter(|p| p[3] > 200).count();
+        assert!(opaque > 32 * 32 * 8 / 10, "corner logo should fill the frame, opaque={opaque}");
+        assert_eq!(frame.get_pixel(16, 16)[3], 255);
+        let mut centered = RgbaImage::new(64, 64);
+        imageops::overlay(&mut centered, &solid(16, 16), 24, 24);
+        assert!(!content_is_misplaced(&centered));
     }
 
     #[test]

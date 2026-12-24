@@ -300,6 +300,22 @@ pub fn service_leads(host: &str) -> Vec<Lead> {
     ]
 }
 
+/// Ranking can go negative for a small fallback icon because third-party services are penalized.
+/// That penalty should lose to a first-party icon, not discard the only icon a blocked site has.
+fn keep_candidate(score: f32, width: u32, height: u32, origin: Origin) -> bool {
+    if width < 12 || height < 12 {
+        return false;
+    }
+    if score >= 0.0 {
+        return true;
+    }
+    if origin != Origin::Service {
+        return false;
+    }
+    let aspect = width.max(height) as f32 / width.min(height).max(1) as f32;
+    aspect <= 1.35
+}
+
 /// Builds a candidate from bytes (CPU-heavy: call from a blocking thread).
 pub fn make_candidate(bytes: &[u8], content_type: &str, lead: &Lead) -> anyhow::Result<Candidate> {
     let decoded = imaging::decode(bytes, content_type, &lead.url)?;
@@ -310,7 +326,7 @@ pub fn make_candidate(bytes: &[u8], content_type: &str, lead: &Lead) -> anyhow::
         let side = decoded.master.width().min(decoded.master.height());
         s = score(Format::Jpeg, side, side, lead.origin, &lead.rel, lead.sizes_hint, lead.maskable);
     }
-    if s < 0.0 {
+    if !keep_candidate(s, decoded.width, decoded.height, lead.origin) {
         bail!("pequena demais ({}×{})", decoded.width, decoded.height);
     }
     let preview = imaging::render_frame(&decoded, 96, &Adjust::default());
@@ -622,6 +638,11 @@ mod tests {
         assert!(maskable512 < score(Format::Png, 512, 512, Origin::Manifest, "manifest-icon", 512, false));
         assert!(banner < 0.0);
         assert!(score(Format::Png, 10, 10, Origin::Html, "icon", 0, false) < 0.0);
+        let service64 = score(Format::Png, 64, 64, Origin::Service, "google", 0, false);
+        assert!(service64 < 0.0);
+        assert!(keep_candidate(service64, 64, 64, Origin::Service));
+        assert!(!keep_candidate(banner, 1200, 630, Origin::OpenGraph));
+        assert!(!keep_candidate(-100.0, 10, 10, Origin::Service));
     }
 
     #[test]

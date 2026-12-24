@@ -220,19 +220,60 @@ fn rank(s: &SiteSuggestion, q_slug: &str) -> (u8, u8, u8) {
     (noisy, exact, title)
 }
 
+fn push_unique(urls: &mut Vec<String>, url: String) {
+    if !urls.iter().any(|seen| seen == &url) {
+        urls.push(url);
+    }
+}
+
+/// Icon URLs first, in page order. Social preview images come last: inserting them at the front
+/// reversed the list and made a tall `og:image` photo win over the real favicon.
+fn preview_urls(host: &str, leads: &[crate::discover::Lead]) -> Vec<String> {
+    let mut urls = Vec::new();
+    let mut social = Vec::new();
+    for lead in leads {
+        if lead.origin == crate::discover::Origin::OpenGraph {
+            push_unique(&mut social, lead.url.clone());
+        } else {
+            push_unique(&mut urls, lead.url.clone());
+        }
+    }
+    for url in [
+        format!("https://{host}/favicon.ico"),
+        format!("https://{host}/apple-touch-icon.png"),
+        format!("https://www.google.com/s2/favicons?domain={host}&sz=64"),
+        format!("https://icons.duckduckgo.com/ip3/{host}.ico"),
+    ] {
+        push_unique(&mut urls, url);
+    }
+    for url in social {
+        push_unique(&mut urls, url);
+    }
+    urls
+}
+
+fn preview_shape_ok(width: u32, height: u32) -> bool {
+    let short = width.min(height);
+    let long = width.max(height);
+    short >= 12 && long as f32 / short.max(1) as f32 <= 1.45
+}
+
 /// Small preview of a site's icon, fetched before the user commits to the full download.
 pub async fn quick_preview(net: Arc<Net>, host: &str, cancel: CancellationToken) -> Option<String> {
     let host = host.trim().trim_start_matches("https://").trim_start_matches("http://").split('/').next()?.to_ascii_lowercase();
     if host.is_empty() {
         return None;
     }
-    let urls = [
-        format!("https://{host}/favicon.ico"),
-        format!("https://www.google.com/s2/favicons?domain={host}&sz=64"),
-        format!("https://icons.duckduckgo.com/ip3/{host}.ico"),
-    ];
     let timeout = Duration::from_secs(4);
-    for url in urls {
+    let mut leads = Vec::new();
+    if let Ok(page) = net.get(&format!("https://{host}/"), ACCEPT_HTML, timeout, &cancel).await {
+        if page.ok() {
+            if let Ok(page_url) = Url::parse(&page.url) {
+                leads = crate::discover::parse_html(&page.text(), &page_url).leads;
+            }
+        }
+    }
+    for url in preview_urls(&host, &leads) {
         if cancel.is_cancelled() {
             return None;
         }
@@ -245,6 +286,9 @@ pub async fn quick_preview(net: Arc<Net>, host: &str, cancel: CancellationToken)
         let url2 = url.clone();
         let rendered = tokio::task::spawn_blocking(move || {
             let decoded = crate::imaging::decode(&body, &ct, &url2).ok()?;
+            if !preview_shape_ok(decoded.width, decoded.height) {
+                return None;
+            }
             let frame = crate::imaging::render_frame(&decoded, 48, &crate::imaging::Adjust::default());
             Some(crate::imaging::png_data_url(&frame))
         })
@@ -332,6 +376,7 @@ pub async fn search_sites(net: Arc<Net>, query: &str, max: usize, cancel: Cancel
         let host = s.domain.clone();
         async move {
             let parked = match net.get(&format!("https://{host}/"), ACCEPT_HTML, Duration::from_millis(3500), &cancel).await {
+                Ok(f) if f.status >= 500 => true,
                 Ok(f) if f.status < 500 => {
                     let body = f.text();
                     let title = scraper::Html::parse_document(&body)
@@ -400,5 +445,22 @@ mod tests {
         assert!(found.iter().any(|d| d == "host.io"));
         assert!(name_matches("cantrustai.xyz", "cantrustai"));
         assert!(!name_matches("cantrust.ai", "cantrustai"));
+    }
+
+    #[test]
+    fn preview_prefers_declared_icons_over_social_image() {
+        let leads = crate::discover::parse_html(
+            r#"<link rel="icon" href="/fmark-150.png"><link rel="icon" href="/fmark-300.png"><link rel="apple-touch-icon" href="/fmark-300.png"><meta property="og:image" content="https://cdn.example/photo.jpg">"#,
+            &Url::parse("https://www.oneforma.com/").unwrap(),
+        )
+        .leads;
+        let urls = preview_urls("www.oneforma.com", &leads);
+        assert_eq!(urls[0], "https://www.oneforma.com/fmark-150.png");
+        assert_eq!(urls[1], "https://www.oneforma.com/fmark-300.png");
+        let photo = urls.iter().position(|u| u.ends_with("photo.jpg")).unwrap();
+        let icon = urls.iter().position(|u| u.ends_with("fmark-150.png")).unwrap();
+        assert!(icon < photo, "social photo must not be tried before the favicon: {urls:?}");
+        assert!(!preview_shape_ok(382, 699));
+        assert!(preview_shape_ok(150, 150));
     }
 }
