@@ -1,5 +1,3 @@
-//! Live network checks: `cargo test -p engine --test smoke_network -- --ignored --nocapture`
-
 use std::sync::Arc;
 use std::time::Instant;
 

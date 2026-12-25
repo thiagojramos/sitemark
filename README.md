@@ -1,12 +1,15 @@
 # SiteMark
 
+Português (Brasil) | [English (US)](README.en-US.md)
+
 App para Windows que baixa o favicon de um site e salva em `.ico` com quadros de 16 a 256 px.
 
 O executável é portátil (`SiteMark.exe`) e usa o WebView2, que já vem no Windows 11. As configurações e o histórico ficam em `%APPDATA%\SiteMark`.
 
 ## O que faz
 
-- Busca por link ou pelo nome do site. As fontes (HTML, manifest, caminhos da raiz e serviços de fallback) são consultadas em paralelo, e os ícones aparecem enquanto chegam.
+- Busca por link ou pelo nome do site. Na busca por nome, mostra uma prévia dos sites encontrados antes do download.
+- As fontes (HTML, manifest, caminhos da raiz e serviços de fallback) são consultadas em paralelo, e os ícones aparecem enquanto chegam.
 - Pré-visualização em fundo claro e escuro, tamanhos reais de 16 a 64 px e ajustes antes de salvar (recortar margem, fundo, cantos, margem interna).
 - Lote: vários links ou nomes, um por linha.
 - Conversão de arquivos locais (`.svg`, `.png`, `.webp`, `.ico`, `.jpg`, `.gif`) e processamento de uma pasta inteira.

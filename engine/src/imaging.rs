@@ -42,7 +42,6 @@ impl Format {
     }
 }
 
-/// A decoded icon: the largest raster render, any native ICO frames, and the SVG source when vectorial.
 #[derive(Clone)]
 pub struct Decoded {
     pub format: Format,
@@ -56,13 +55,9 @@ pub struct Decoded {
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Adjust {
-    /// Crop transparent margins before fitting.
     pub trim: bool,
-    /// Solid background color as `#RRGGBB`.
     pub background: Option<String>,
-    /// Corner radius as a percentage of the icon size (0-50).
     pub radius: u8,
-    /// Inner padding as a percentage of the icon size (0-30).
     pub padding: u8,
 }
 
@@ -180,7 +175,6 @@ fn ensure_visible(img: &RgbaImage) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// True when the SVG is only a wrapper around a bitmap and the render has no useful transparency.
 pub fn svg_is_opaque_bitmap(bytes: &[u8], master: &RgbaImage) -> bool {
     let low = String::from_utf8_lossy(bytes).to_ascii_lowercase();
     if !low.contains("<image") {
@@ -201,7 +195,6 @@ fn svg_size(bytes: &[u8]) -> anyhow::Result<(u32, u32)> {
     Ok((s.width().round().max(1.0) as u32, s.height().round().max(1.0) as u32))
 }
 
-/// Renders an SVG so that its longest side equals `max_side`, keeping the aspect ratio.
 pub fn render_svg(bytes: &[u8], max_side: u32) -> anyhow::Result<RgbaImage> {
     let tree = parse_svg(bytes)?;
     let size = tree.size();
@@ -230,8 +223,6 @@ fn opaque_bounds(img: &RgbaImage) -> Option<(u32, u32, u32, u32)> {
     any.then_some((x0, y0, x1, y1))
 }
 
-/// The visible artwork sits in a corner instead of the middle of the canvas.
-/// Some sites export a 512 px icon with the logo stuck at the top-left and the rest empty.
 pub fn content_is_misplaced(img: &RgbaImage) -> bool {
     let Some((x0, y0, x1, y1)) = opaque_bounds(img) else { return false };
     let (w, h) = img.dimensions();
@@ -245,7 +236,6 @@ pub fn content_is_misplaced(img: &RgbaImage) -> bool {
     dx > w as f32 * 0.08 || dy > h as f32 * 0.08
 }
 
-/// Crops fully transparent margins.
 pub fn trim_transparent(img: &RgbaImage) -> RgbaImage {
     let (w, h) = img.dimensions();
     let (mut x0, mut y0, mut x1, mut y1) = (w, h, 0u32, 0u32);
@@ -263,8 +253,6 @@ pub fn trim_transparent(img: &RgbaImage) -> RgbaImage {
     imageops::crop_imm(img, x0, y0, x1 - x0 + 1, y1 - y0 + 1).to_image()
 }
 
-/// Scales `img` to fit a `size`×`size` transparent canvas, centered. Tiny sources are upscaled with
-/// nearest-neighbour in integer steps so pixel art stays sharp instead of blurry.
 pub fn fit_square(img: &RgbaImage, size: u32) -> RgbaImage {
     let (w, h) = img.dimensions();
     let longest = w.max(h).max(1);
@@ -309,7 +297,6 @@ fn corner_coverage(x: u32, y: u32, size: u32, r: f32) -> f32 {
     (r - d + 0.5).clamp(0.0, 1.0)
 }
 
-/// Renders one output frame of `size` px applying the adjustments.
 pub fn render_frame(d: &Decoded, size: u32, adj: &Adjust) -> RgbaImage {
     let pad = (size as f32 * adj.padding.min(30) as f32 / 100.0).round() as u32;
     let inner = size.saturating_sub(pad * 2).max(1);
@@ -348,10 +335,6 @@ pub fn render_frame(d: &Decoded, size: u32, adj: &Adjust) -> RgbaImage {
     canvas
 }
 
-/// Multi-resolution ICO (16–256 px). Every frame is an RGBA PNG.
-/// The `ico` crate drops the alpha channel when the image is fully opaque, and Windows then
-/// reports the `.ico` as corrupted ("out of memory" in GDI+). Keeping color type 6 avoids that.
-/// The 256 px PNG frame is what 1Password requires.
 pub fn build_ico(d: &Decoded, adj: &Adjust) -> anyhow::Result<Vec<u8>> {
     let frames: Vec<(u32, Vec<u8>)> = ICO_SIZES.iter().map(|&s| (s, png_bytes(&render_frame(d, s, adj)))).collect();
     let mut out = Vec::new();
@@ -376,7 +359,6 @@ pub fn build_ico(d: &Decoded, adj: &Adjust) -> anyhow::Result<Vec<u8>> {
     Ok(out)
 }
 
-/// True when the bytes are a valid ICO containing a 256×256 PNG frame (same rule as `is_modern_ico` in the old .bat).
 pub fn is_modern_ico(bytes: &[u8]) -> bool {
     if bytes.len() < 22 || bytes[..4] != [0, 0, 1, 0] {
         return false;
@@ -409,7 +391,6 @@ pub fn png_data_url(img: &RgbaImage) -> String {
     format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(png_bytes(img)))
 }
 
-/// Perceptual hash used to drop near-duplicate candidates (transparency flattened on gray).
 pub fn perceptual_hash(img: &RgbaImage) -> ImageHash {
     let small = fit_square(img, 64);
     let mut flat = image::RgbImage::new(64, 64);
@@ -491,7 +472,6 @@ mod tests {
         assert_eq!(sizes, ICO_SIZES.to_vec());
         assert!(dir.entries().iter().all(|e| e.is_png()));
         assert!(!is_modern_ico(&ico_of(&[solid(32, 32)])));
-        // Opaque icons must stay RGBA. RGB PNG frames make Windows reject the .ico.
         for e in dir.entries() {
             let png = e.data();
             assert_eq!(png[25], 6, "PNG color type must be RGBA");

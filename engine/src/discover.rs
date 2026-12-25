@@ -126,7 +126,6 @@ pub enum FetchEvent {
 }
 
 pub type Emit = Arc<dyn Fn(FetchEvent) + Send + Sync>;
-/// Receives each candidate as soon as it is accepted, so it can be saved before the search ends.
 pub type Keep = Arc<dyn Fn(&Candidate) + Send + Sync>;
 
 #[derive(Clone, Debug)]
@@ -160,7 +159,6 @@ const ROOT_PATHS: [(&str, &str); 5] = [
 ];
 const DEDUPE_DISTANCE: u32 = 4;
 
-/// Quality score: vector first, then large raster; penalizes maskable/monochrome, third-party services and banners.
 pub fn score(format: Format, w: u32, h: u32, origin: Origin, rel: &str, sizes_hint: u32, maskable: bool) -> f32 {
     if w < 12 || h < 12 {
         return -100.0;
@@ -300,8 +298,6 @@ pub fn service_leads(host: &str) -> Vec<Lead> {
     ]
 }
 
-/// Ranking can go negative for a small fallback icon because third-party services are penalized.
-/// That penalty should lose to a first-party icon, not discard the only icon a blocked site has.
 fn keep_candidate(score: f32, width: u32, height: u32, origin: Origin) -> bool {
     if width < 12 || height < 12 {
         return false;
@@ -316,12 +312,9 @@ fn keep_candidate(score: f32, width: u32, height: u32, origin: Origin) -> bool {
     aspect <= 1.35
 }
 
-/// Builds a candidate from bytes (CPU-heavy: call from a blocking thread).
 pub fn make_candidate(bytes: &[u8], content_type: &str, lead: &Lead) -> anyhow::Result<Candidate> {
     let decoded = imaging::decode(bytes, content_type, &lead.url)?;
     let mut s = score(decoded.format, decoded.width, decoded.height, lead.origin, &lead.rel, lead.sizes_hint, lead.maskable);
-    // RealFaviconGenerator and similar tools wrap a JPEG in SVG. That render is a flat bitmap,
-    // often with a baked background, so a transparent PNG of the same logo should win.
     if decoded.format == Format::Svg && imaging::svg_is_opaque_bitmap(bytes, &decoded.master) {
         let side = decoded.master.width().min(decoded.master.height());
         s = score(Format::Jpeg, side, side, lead.origin, &lead.rel, lead.sizes_hint, lead.maskable);
@@ -425,7 +418,6 @@ impl Run {
     }
 }
 
-/// Fetches every favicon source of a site at once and streams candidates as they are decoded.
 pub async fn fetch_site(
     net: Arc<Net>,
     raw_url: &str,
@@ -572,7 +564,6 @@ pub async fn fetch_site(
     })
 }
 
-/// When two candidates are the same logo, keep the small hand-made ICO frames for the raster winner.
 fn inherit_frames(winner: &mut Candidate, other: &Candidate) {
     if winner.decoded.svg.is_some() || other.decoded.frames.is_empty() {
         return;

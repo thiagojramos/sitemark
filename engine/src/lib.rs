@@ -13,7 +13,6 @@ pub use discover::{Candidate, FetchEvent, FetchOptions};
 pub use imaging::Adjust;
 pub use storage::{ConflictPolicy, SaveOutcome, Settings};
 
-/// Builds the multi-resolution ICO for a candidate and writes it following the conflict policy.
 pub fn save_candidate(
     cand: &Candidate,
     dir: &Path,

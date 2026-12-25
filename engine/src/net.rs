@@ -50,7 +50,6 @@ impl std::fmt::Display for NetError {
 
 impl std::error::Error for NetError {}
 
-/// Shared HTTP client: Chrome TLS/HTTP2 fingerprint, pooled connections, global concurrency cap and a small response cache.
 pub struct Net {
     client: wreq::Client,
     limit: Arc<Semaphore>,

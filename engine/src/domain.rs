@@ -1,6 +1,5 @@
 use url::Url;
 
-/// True when the text looks like a link or domain; false when it is just a site/brand name.
 pub fn is_likely_url(raw: &str) -> bool {
     let text = raw.trim();
     if text.is_empty() {
@@ -40,7 +39,6 @@ fn host_part(text: &str) -> &str {
     host.split(':').next().unwrap_or(host)
 }
 
-/// Normalizes any link or domain typed by the user into an http(s) URL.
 pub fn normalize_url(raw: &str) -> Option<Url> {
     let text = raw.trim();
     if text.is_empty() {
@@ -55,7 +53,6 @@ pub fn normalize_url(raw: &str) -> Option<Url> {
     Some(url)
 }
 
-/// Returns (site_name, registrable_domain) for a host such as `sub.siteexemplo.com.br`.
 pub fn split_domain(host: &str) -> (String, String) {
     let clean = host.trim().trim_end_matches('.').to_ascii_lowercase();
     let clean = clean.split(':').next().unwrap_or("").to_string();
@@ -74,14 +71,12 @@ pub fn split_domain(host: &str) -> (String, String) {
     (sanitize_filename(&name), apex)
 }
 
-/// Clean site name from any URL, subdomain or subpath.
 pub fn site_name_from_url(raw: &str) -> String {
     normalize_url(raw)
         .and_then(|u| u.host_str().map(|h| split_domain(h).0))
         .unwrap_or_default()
 }
 
-/// Removes characters that are invalid in Windows file names.
 pub fn sanitize_filename(name: &str) -> String {
     let mut out = String::with_capacity(name.len());
     let mut last_us = false;
@@ -111,7 +106,6 @@ pub fn sanitize_filename(name: &str) -> String {
     }
 }
 
-/// File stem for what the user typed: keeps a typed name as-is ("Perplexity"), derives it from a URL otherwise.
 pub fn suggested_stem(input: &str) -> String {
     let text = input.trim();
     if text.is_empty() {
@@ -123,10 +117,14 @@ pub fn suggested_stem(input: &str) -> String {
     sanitize_filename(text)
 }
 
-/// Strips a trailing `.ico` and sanitizes.
 pub fn clean_stem(name: &str) -> String {
     let t = name.trim();
-    let t = if t.len() > 4 && t[t.len() - 4..].eq_ignore_ascii_case(".ico") { &t[..t.len() - 4] } else { t };
+    let bytes = t.as_bytes();
+    let t = if bytes.len() > 4 && bytes[bytes.len() - 4..].eq_ignore_ascii_case(b".ico") {
+        &t[..t.len() - 4]
+    } else {
+        t
+    };
     sanitize_filename(t)
 }
 
@@ -165,6 +163,8 @@ mod tests {
         assert_eq!(sanitize_filename("  ..  "), "favicon");
         assert_eq!(sanitize_filename("CON"), "CON_");
         assert_eq!(clean_stem("Cloudflare.ICO"), "Cloudflare");
+        assert_eq!(clean_stem("Méqui"), "Méqui");
+        assert_eq!(clean_stem("Méqui.ico"), "Méqui");
     }
 
     #[test]

@@ -63,7 +63,6 @@ fn slug(s: &str) -> String {
     s.to_lowercase().chars().filter(|c| c.is_ascii_alphanumeric()).collect()
 }
 
-/// Resolves DuckDuckGo `uddg=` redirects into the real site URL.
 fn real_url(href: &str) -> Option<Url> {
     let abs = if href.starts_with("//") { format!("https:{href}") } else { href.to_string() };
     let u = Url::parse(&abs).or_else(|_| Url::parse(&format!("https://duckduckgo.com{abs}"))).ok()?;
@@ -133,7 +132,6 @@ fn visible_text_len(html: &str) -> usize {
     text.split_whitespace().map(str::len).sum()
 }
 
-/// Parking pages, registrar placeholders and bot-check walls are not the site the user asked for.
 fn is_placeholder(title: &str, host: &str, body: &str) -> bool {
     if is_parked(body) || is_parked(title) {
         return true;
@@ -149,13 +147,11 @@ fn is_placeholder(title: &str, host: &str, body: &str) -> bool {
     bare_title && visible_text_len(body) < 80
 }
 
-/// The page title is the brand itself, not a directory listing that only mentions the domain.
 pub fn brand_title(title: &str, query: &str) -> bool {
     let q = slug(query);
     !q.is_empty() && slug(title) == q
 }
 
-/// Hostnames written in a search result title, such as `cantrustai.xyz` inside "cantrustai.xyz (CanTrustAI)".
 fn domains_in_text(text: &str) -> Vec<String> {
     let low = text.to_ascii_lowercase();
     let bytes = low.as_bytes();
@@ -226,8 +222,6 @@ fn push_unique(urls: &mut Vec<String>, url: String) {
     }
 }
 
-/// Icon URLs first, in page order. Social preview images come last: inserting them at the front
-/// reversed the list and made a tall `og:image` photo win over the real favicon.
 fn preview_urls(host: &str, leads: &[crate::discover::Lead]) -> Vec<String> {
     let mut urls = Vec::new();
     let mut social = Vec::new();
@@ -258,7 +252,6 @@ fn preview_shape_ok(width: u32, height: u32) -> bool {
     short >= 12 && long as f32 / short.max(1) as f32 <= 1.45
 }
 
-/// Small preview of a site's icon, fetched before the user commits to the full download.
 pub async fn quick_preview(net: Arc<Net>, host: &str, cancel: CancellationToken) -> Option<String> {
     let host = host.trim().trim_start_matches("https://").trim_start_matches("http://").split('/').next()?.to_ascii_lowercase();
     if host.is_empty() {
@@ -302,7 +295,6 @@ pub async fn quick_preview(net: Arc<Net>, host: &str, cancel: CancellationToken)
     None
 }
 
-/// Turns a plain name ("Perplexity") into likely official sites.
 pub async fn search_sites(net: Arc<Net>, query: &str, max: usize, cancel: CancellationToken) -> Vec<SiteSuggestion> {
     let q = query.trim();
     if q.is_empty() {

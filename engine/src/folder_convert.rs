@@ -22,13 +22,11 @@ pub struct FolderReport {
     pub log: Vec<String>,
 }
 
-/// Decodes a local image (any supported format) into a candidate.
 pub fn candidate_from_bytes(name: &str, bytes: &[u8]) -> anyhow::Result<Candidate> {
     let lead = Lead { url: name.to_string(), origin: Origin::Local, rel: "icon".into(), sizes_hint: 0, maskable: false };
     make_candidate(bytes, "", &lead)
 }
 
-/// Converts one local file (bytes) into `<dir>/<stem>.ico` following the conflict policy.
 pub fn convert_bytes(dir: &Path, name: &str, bytes: &[u8], adj: &Adjust, policy: ConflictPolicy, interactive: bool) -> anyhow::Result<(SaveOutcome, Candidate)> {
     let cand = candidate_from_bytes(name, bytes)?;
     let ico = imaging::build_ico(&cand.decoded, adj)?;
@@ -41,8 +39,6 @@ fn ext_of(p: &Path) -> String {
     p.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default()
 }
 
-/// Same job as the old `Converter_para_ICO.bat`: converts .svg/.png/.webp into 256 px PNG-ICO, normalizes old
-/// ICOs (BMP-only or low resolution) and moves the originals into `Originais/` without overwriting anything.
 pub fn process_folder(dir: &Path, adj: &Adjust) -> anyhow::Result<FolderReport> {
     let mut report = FolderReport::default();
     let mut groups: BTreeMap<String, Vec<std::path::PathBuf>> = BTreeMap::new();

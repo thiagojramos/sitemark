@@ -14,12 +14,9 @@ const HISTORY_CAP: usize = 200;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ConflictPolicy {
-    /// Copy the existing file into `Originais/` and replace it.
     #[default]
     BackupReplace,
-    /// Ask the user; unattended saves (auto-save, batch) are skipped.
     Ask,
-    /// Never replace: save as `Name_2.ico`.
     Suffix,
 }
 
@@ -150,9 +147,7 @@ pub fn remove_history(dir: &Path, id: Option<u64>) -> anyhow::Result<Vec<History
 #[serde(tag = "status", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum SaveOutcome {
     Saved { path: String, file_name: String, replaced: bool, backup: Option<String> },
-    /// A file with the same name exists and the policy is `Ask` (interactive save).
     Conflict { existing: String, file_name: String },
-    /// A file exists and the save was unattended with policy `Ask`.
     Skipped { existing: String, file_name: String },
 }
 
@@ -165,7 +160,6 @@ impl SaveOutcome {
     }
 }
 
-/// Finds `name` in `dir` ignoring case, returning the name as it exists on disk.
 pub fn find_case_insensitive(dir: &Path, name: &str) -> Option<PathBuf> {
     let direct = dir.join(name);
     let entries = fs::read_dir(dir).ok()?;
@@ -188,14 +182,12 @@ fn unique_in(dir: &Path, stem: &str, ext: &str, sep: &str, start: u32) -> PathBu
     }
 }
 
-/// Copies `file` into `<its dir>/Originais/` without overwriting earlier backups.
 pub fn backup_to_originals(file: &Path) -> anyhow::Result<PathBuf> {
     let dest = originals_dest(file)?;
     fs::copy(file, &dest).with_context(|| format!("backup de {}", file.display()))?;
     Ok(dest)
 }
 
-/// Moves `file` into `<its dir>/Originais/` without overwriting.
 pub fn move_to_originals(file: &Path) -> anyhow::Result<PathBuf> {
     let dest = originals_dest(file)?;
     if fs::rename(file, &dest).is_err() {
@@ -224,7 +216,6 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Saves an .ico applying the conflict policy. `interactive` decides whether `Ask` returns `Conflict` or `Skipped`.
 pub fn save_ico_file(dir: &Path, stem: &str, bytes: &[u8], policy: ConflictPolicy, interactive: bool) -> anyhow::Result<SaveOutcome> {
     fs::create_dir_all(dir).with_context(|| format!("criando {}", dir.display()))?;
     let stem = domain::clean_stem(stem);

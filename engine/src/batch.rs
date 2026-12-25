@@ -17,7 +17,6 @@ use crate::{domain, save_candidate};
 pub struct BatchItem {
     pub index: usize,
     pub input: String,
-    /// Forces a specific site URL (chosen by the user among suggestions) while keeping `input` as the file name.
     pub url: Option<String>,
 }
 
